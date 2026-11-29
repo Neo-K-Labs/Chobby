@@ -28,7 +28,7 @@ function widget:GameStart()
 	started = true
 	myPlayerID = Spring.GetMyPlayerID()
 	markCommander = Spring.GetConfigInt("MacAnnounceMarker", 1) == 1
-	if Spring.GetConfigInt("MacAnnounceChat", 1) == 1 then
+	if Spring.GetConfigInt("MacAnnounceChat", 0) == 1 then
 		Spring.SendCommands("say Playing on ZkMacOS; sorry if technical issues disconnect me.")
 	end
 	if not markCommander then
@@ -67,7 +67,7 @@ function widget:GameFrame(frame)
 	-- Zero-K erases commander start markers on frame 4. Allow that networked
 	-- cleanup to finish before placing our ordinary, persistent map marker.
 	if markerPosition and frame >= 30 then
-		Spring.MarkerAddPoint(markerPosition[1], markerPosition[2], markerPosition[3], "Playing on ZkMacOS", false)
+		Spring.MarkerAddPoint(markerPosition[1], markerPosition[2], markerPosition[3], "Playing on MacOS", false)
 		markCommander = false
 		widgetHandler:RemoveWidget(self)
 	end

@@ -1360,7 +1360,7 @@ if isMac then
 		humanName = "ZkMacOS start message",
 		desc = "At each game start, tells all chat: Playing on ZkMacOS; sorry if technical issues disconnect me. Does not announce while spectating or watching replays.",
 		defaultFunction = function()
-			return Spring.GetConfigInt("MacAnnounceChat", 1) == 1 and "On" or "Off"
+			return Spring.GetConfigInt("MacAnnounceChat", 0) == 1 and "On" or "Off"
 		end,
 		options = {
 			{name = "Off", applyFunction = function() Spring.SetConfigInt("MacAnnounceChat", 0) end},
@@ -1370,7 +1370,7 @@ if isMac then
 	local markerSetting = {
 		name = "MacAnnounceMarker",
 		humanName = "ZkMacOS start marker",
-		desc = "At each game start, places a shared map marker at your commander's spawn position saying: Playing on ZkMacOS. Does not mark while spectating or watching replays.",
+		desc = "Marks your commander's spawn with 'Playing on MacOS' so teammates have context if you disconnect or encounter technical issues. Does not mark while spectating or watching replays.",
 		defaultFunction = function()
 			return Spring.GetConfigInt("MacAnnounceMarker", 1) == 1 and "On" or "Off"
 		end,
@@ -1383,7 +1383,7 @@ if isMac then
 	table.insert(settingsConfig[2].settings, 2, markerSetting)
 	settingsDefault.MacAnnounceChat = chatSetting.defaultFunction()
 	settingsDefault.MacAnnounceMarker = markerSetting.defaultFunction()
-	settingsConfig[2].presets[1].settings.MacAnnounceChat = "On"
+	settingsConfig[2].presets[1].settings.MacAnnounceChat = "Off"
 	settingsConfig[2].presets[1].settings.MacAnnounceMarker = "On"
 
 	local labels = {[0] = "Standard", "Retina text and UI", "Full Retina"}
