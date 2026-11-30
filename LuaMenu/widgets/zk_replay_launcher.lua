@@ -13,13 +13,13 @@ end
 
 local url
 
-function onLaunchReplay(wtf, replay, game, map, engine)
+function onLaunchReplay(wtf, replay, game, map, engine, battleID)
 	local parsed = url.parse(replay)
 	local localpath = parsed.path
 	local replayFile = localpath:match("([^/]*)$")
 	local restartEngine = (not WG.Chobby.Configuration:IsValidEngineVersion(engine)) and engine
 
-	WG.SteamCoopHandler.AttemptGameStart("replay", game, map, nil, nil, replayFile, restartEngine, true)
+	WG.SteamCoopHandler.AttemptGameStart("replay", game, map, nil, nil, replayFile, restartEngine, true, battleID)
 end
 
 function widget:Initialize()

@@ -2129,8 +2129,8 @@ function Interface:_OnSiteToLobbyCommand(msg)
 		local repString = springLink:sub(15)
 		Spring.Echo(repString);
 
-		local replay, game, map, engine = repString:match("([^,]+),([^,]+),([^,]+),([^,]+)");
-		self:_OnLaunchRemoteReplay(replay, game, map, engine);
+		local replay, game, map, engine, battleID = repString:match("([^,]+),([^,]+),([^,]+),([^,]+),?(%d*)");
+		self:_OnLaunchRemoteReplay(replay, game, map, engine, tonumber(battleID));
 		return
 	end
 

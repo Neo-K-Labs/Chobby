@@ -99,9 +99,9 @@ local function DownloadSortFunc(a, b)
 	return a.priority > b.priority or (a.priority == b.priority and a.id < b.id)
 end
 
-local function StartDownload(id, name, fileType)
+local function StartDownload(id, name, fileType, battleID)
 	if USE_WRAPPER_DOWNLOAD and WG.WrapperLoopback and WG.WrapperLoopback.DownloadFile then
-		WG.WrapperLoopback.DownloadFile(name, typeMap[fileType])
+		WG.WrapperLoopback.DownloadFile(name, typeMap[fileType], battleID)
 		CallListeners("DownloadStarted", id, name, fileType)
 	else
 		VFS.DownloadArchive(name, fileType)
@@ -119,7 +119,7 @@ local function DownloadQueueUpdate()
 
 	local front = downloadQueue[1]
 	if not front.active then
-		StartDownload(front.id, front.name, front.fileType)
+		StartDownload(front.id, front.name, front.fileType, front.battleID)
 		front.active = true
 	end
 
@@ -175,12 +175,12 @@ local function RetryDownload(name, fileType)
 		return false
 	end
 
-	StartDownload(download.id, download.name, download.fileType)
+	StartDownload(download.id, download.name, download.fileType, download.battleID)
 	download.active = true
 	return true
 end
 
-local function RemoveDownload(name, fileType, putInRemoveList, removalType)
+local function RemoveDownload(name, fileType, putInRemoveList, removalType, fromFastCDN)
 	local index = GetDownloadIndex(downloadQueue, name, fileType)
 	if not index then
 		return false
@@ -200,6 +200,7 @@ local function RemoveDownload(name, fileType, putInRemoveList, removalType)
 
 	if putInRemoveList then
 		downloadQueue[index].removalType = removalType
+		downloadQueue[index].fromFastCDN = removalType == "success" and fromFastCDN
 		removedDownloads[#removedDownloads + 1] = downloadQueue[index]
 	end
 	downloadQueue[index] = downloadQueue[#downloadQueue]
@@ -226,7 +227,7 @@ function externalFunctions.HasReplay(name)
 	return false
 end
 
-function externalFunctions.QueueDownload(name, fileType, priority)
+function externalFunctions.QueueDownload(name, fileType, priority, battleID)
 	priority = priority or 1
 	if priority == -1 then
 		priority = topPriority + 1
@@ -239,6 +240,7 @@ function externalFunctions.QueueDownload(name, fileType, priority)
 	local index = GetDownloadIndex(downloadQueue, name, fileType)
 	if index then
 		local data = downloadQueue[index]
+		data.battleID = data.battleID or battleID
 		if priority > data.priority then
 			data.priority = priority
 			requestUpdate = true
@@ -250,6 +252,7 @@ function externalFunctions.QueueDownload(name, fileType, priority)
 	downloadQueue[#downloadQueue + 1] = {
 		name = name,
 		fileType = fileType,
+		battleID = battleID,
 		priority = priority,
 		id = downloadCount,
 	}
@@ -296,7 +299,8 @@ function externalFunctions.RetryDownload(name, fileType)
 		return false
 	end
 
-	externalFunctions.QueueDownload(name, fileType, removedDownloads[index].priority)
+	local download = removedDownloads[index]
+	externalFunctions.QueueDownload(name, fileType, download.priority, download.battleID)
 	removedDownloads[index] = removedDownloads[#removedDownloads]
 	removedDownloads[#removedDownloads] = nil
 	requestUpdate = true
@@ -315,9 +319,9 @@ function externalFunctions.RemoveRemovedDownload(name, fileType)
 	return true
 end
 
-function externalFunctions.MaybeDownloadArchive(name, archiveType, priority)
+function externalFunctions.MaybeDownloadArchive(name, archiveType, priority, battleID)
 	if not VFS.HasArchive(name) then
-		externalFunctions.QueueDownload(name, archiveType, priority)
+		externalFunctions.QueueDownload(name, archiveType, priority, battleID)
 	end
 end
 
@@ -329,7 +333,7 @@ end
 --------------------------------------------------------------------------------
 -- Wrapper Interface
 
-function wrapperFunctions.DownloadFinished(name, fileType, success, aborted)
+function wrapperFunctions.DownloadFinished(name, fileType, success, aborted, fromFastCDN)
 	fileType = fileType and reverseTypeMap[fileType]
 	if fileType then
 		if not VFS.HasArchive(name) then
@@ -343,7 +347,7 @@ function wrapperFunctions.DownloadFinished(name, fileType, success, aborted)
 				if (not aborted) and (not success) and VFS.HasArchive(name) then
 					success = true
 				end
-				RemoveDownload(name, fileType, true, (aborted and "cancel") or (success and "success") or "fail")
+				RemoveDownload(name, fileType, true, (aborted and "cancel") or (success and "success") or "fail", fromFastCDN)
 			end
 		end
 	end

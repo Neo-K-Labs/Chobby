@@ -189,7 +189,7 @@ end
 --------------------------------------------------------------------------------
 -- Downloading
 
-local function CheckDownloads(gameName, mapName, DoneFunc, gameList, replayName)
+local function CheckDownloads(gameName, mapName, DoneFunc, gameList, replayName, battleID)
 	local haveGame = (not gameName) or WG.Package.ArchiveExists(gameName)
 	if not haveGame then
 		WG.DownloadHandler.MaybeDownloadArchive(gameName, "game", -1)
@@ -211,7 +211,7 @@ local function CheckDownloads(gameName, mapName, DoneFunc, gameList, replayName)
 
 	local haveReplay = (not replayName) or WG.DownloadHandler.HasReplay(replayName)
 	if not haveReplay then
-		WG.DownloadHandler.MaybeDownloadArchive(replayName, "demo", -1)
+		WG.DownloadHandler.MaybeDownloadArchive(replayName, "demo", -1, battleID)
 	end
 
 	if haveGame and haveMap and haveReplay then
@@ -389,7 +389,7 @@ end
 --------------------------------------------------------------------------------
 -- External functions: Widget <-> Widget
 
-function SteamCoopHandler.AttemptGameStart(gameType, gameName, mapName, scriptTable, newFriendsReplaceAI, newReplayFile, newEngineVersion, checkReplayDownload)
+function SteamCoopHandler.AttemptGameStart(gameType, gameName, mapName, scriptTable, newFriendsReplaceAI, newReplayFile, newEngineVersion, checkReplayDownload, battleID)
 	if coopClient then
 		local statusAndInvitesPanel = WG.Chobby.interfaceRoot.GetStatusAndInvitesPanel()
 		if statusAndInvitesPanel and statusAndInvitesPanel.GetChildByName("coopPanel") then
@@ -495,7 +495,7 @@ function SteamCoopHandler.AttemptGameStart(gameType, gameName, mapName, scriptTa
 		WG.WrapperLoopback.SteamHostGameRequest(args)
 	end
 
-	if CheckDownloads(gameName, mapName, DownloadsComplete, false, checkReplayDownload and newReplayFile) then
+	if CheckDownloads(gameName, mapName, DownloadsComplete, false, checkReplayDownload and newReplayFile, battleID) then
 		DownloadsComplete()
 	end
 end

@@ -146,7 +146,7 @@ end
 
 -- reports that download has ended/was aborted
 local function DownloadFileDone(args)
-	WG.DownloadWrapperInterface.DownloadFinished(args.Name, args.FileType, args.IsSuccess, args.IsAborted)
+	WG.DownloadWrapperInterface.DownloadFinished(args.Name, args.FileType, args.IsSuccess, args.IsAborted, args.FromFastCDN)
 end
 
 -- reports download progress. 100 might not indicate complation, wait for downloadfiledone
@@ -358,8 +358,8 @@ function WrapperLoopback.TtsSay(name, text)
 end
 
 -- downloads a file, fileType can be any of RAPID, MAP, MISSION, DEMO, ENGINE, NOTKNOWN
-function WrapperLoopback.DownloadFile(name, fileType)
-	SendCommand("DownloadFile", {Name = name, FileType = fileType})
+function WrapperLoopback.DownloadFile(name, fileType, battleID)
+	SendCommand("DownloadFile", {Name = name, FileType = fileType, BattleID = battleID})
 end
 
 --  aborts existing file download

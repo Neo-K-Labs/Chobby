@@ -172,7 +172,7 @@ local function CreateDownloadEntry(downloadData)
 		end
 
 		statusPriority = STATUS_PRIORITY[statusString] or 1
-		statusBox:SetText(NAME_MAP[statusString] or "")
+		statusBox:SetText(downloadData.fromFastCDN and (NAME_MAP.success .. " (ZkLib)") or NAME_MAP[statusString] or "")
 
 		local buttons = BUTTON_MAP[statusString]
 
