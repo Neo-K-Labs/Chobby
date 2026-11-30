@@ -146,12 +146,14 @@ end
 
 -- reports that download has ended/was aborted
 local function DownloadFileDone(args)
-	WG.DownloadWrapperInterface.DownloadFinished(args.Name, args.FileType, args.IsSuccess, args.IsAborted, args.FromFastCDN)
+	WG.DownloadWrapperInterface.DownloadFinished(args.Name, args.FileType, args.IsSuccess, args.IsAborted,
+		args.FromFastCDN, args.ElapsedSeconds, args.TransferredBytes)
 end
 
 -- reports download progress. 100 might not indicate complation, wait for downloadfiledone
 local function DownloadFileProgress(args)
-	WG.DownloadWrapperInterface.DownloadFileProgress(args.Name, args.FileType, args.Progress, args.SecondsRemaining, args.TotalLength, args.CurrentSpeed)
+	WG.DownloadWrapperInterface.DownloadFileProgress(args.Name, args.FileType, args.Progress, args.SecondsRemaining,
+		args.TotalLength, args.CurrentSpeed, args.ElapsedSeconds)
 end
 
 -- notifies that steam is online

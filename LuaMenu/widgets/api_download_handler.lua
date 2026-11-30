@@ -333,7 +333,7 @@ end
 --------------------------------------------------------------------------------
 -- Wrapper Interface
 
-function wrapperFunctions.DownloadFinished(name, fileType, success, aborted, fromFastCDN)
+function wrapperFunctions.DownloadFinished(name, fileType, success, aborted, fromFastCDN, elapsed, bytes)
 	fileType = fileType and reverseTypeMap[fileType]
 	if fileType then
 		if not VFS.HasArchive(name) then
@@ -347,6 +347,12 @@ function wrapperFunctions.DownloadFinished(name, fileType, success, aborted, fro
 				if (not aborted) and (not success) and VFS.HasArchive(name) then
 					success = true
 				end
+				local index = GetDownloadIndex(downloadQueue, name, fileType)
+				if index then
+					local download = downloadQueue[index]
+					download.elapsed = tonumber(elapsed)
+					download.transferredBytes = tonumber(bytes)
+				end
 				RemoveDownload(name, fileType, true, (aborted and "cancel") or (success and "success") or "fail", fromFastCDN)
 			end
 		end
@@ -358,14 +364,17 @@ function wrapperFunctions.DownloadFinished(name, fileType, success, aborted, fro
 	--})
 end
 
-function wrapperFunctions.DownloadFileProgress(name, fileType, progress, secondsRemaining, totalLength, currentSpeed)
+function wrapperFunctions.DownloadFileProgress(name, fileType, progress, secondsRemaining, totalLength, currentSpeed, elapsed)
 	local index = GetDownloadIndexByName(downloadQueue, name)
 	if not index then
 		return
 	end
 
-	totalLength = (tonumber(totalLength or 0) or 0)/1023^2
-	CallListeners("DownloadProgress", downloadQueue[index].id, totalLength*math.min(1, (tonumber(progress or 0) or 0)/100), totalLength, name)
+	local download = downloadQueue[index]
+	download.elapsed = tonumber(elapsed)
+	download.currentSpeed = tonumber(currentSpeed)
+	totalLength = math.max(0, tonumber(totalLength) or 0) / 1024^2
+	CallListeners("DownloadProgress", download.id, totalLength*math.min(1, (tonumber(progress) or 0)/100), totalLength, name)
 end
 
 function wrapperFunctions.ImageDownloadFinished(requestToken, imageUrl, imagePath)
@@ -413,9 +422,16 @@ function widget:DownloadProgress(downloadID, downloaded, total)
 	if not index then
 		return
 	end
-	downloaded = downloaded / 1024 / 1024
-	total = total / 1024 / 1024
-	CallListeners("DownloadProgress", downloadQueue[index].id, downloaded, total, downloadQueue[index].name)
+	local data = downloadQueue[index]
+	local now = Spring.GetTimer()
+	data.startedAt = data.startedAt or now
+	local elapsed = Spring.DiffTimers(now, data.startedAt)
+	local delta = elapsed - (data.elapsed or 0)
+	if delta > 0 then
+		data.currentSpeed = math.max(0, downloaded - (data.downloaded or 0)) / delta
+	end
+	data.elapsed, data.downloaded, data.total = elapsed, downloaded, total
+	CallListeners("DownloadProgress", data.id, downloaded / 1024^2, total / 1024^2, data.name)
 end
 
 function widget:DownloadStarted(downloadID)
@@ -424,6 +440,7 @@ function widget:DownloadStarted(downloadID)
 		return
 	end
 	local data = downloadQueue[index]
+	data.startedAt = Spring.GetTimer()
 
 	CallListeners("DownloadStarted", data.id, data.name, data.fileType)
 end
@@ -434,6 +451,10 @@ function widget:DownloadFinished(downloadID)
 		return
 	end
 	local data = downloadQueue[index]
+	if data.startedAt and data.total and data.total > 0 then
+		data.elapsed = Spring.DiffTimers(Spring.GetTimer(), data.startedAt)
+		data.transferredBytes = data.total
+	end
 
 	RemoveDownload(data.name, data.fileType, true, "success")
 end

@@ -19,6 +19,7 @@ end
 
 local STATUS_POSITION = 390
 local BUTTON_WIDTH = 78
+local SPEED_WIDTH = 175
 
 local STATUS_PRIORITY = {
 	active = 1,
@@ -58,6 +59,27 @@ local completedDownloads = 1
 --------------------------------------------------------------------------------
 -- Utilities
 
+local function FormatElapsed(seconds)
+	if seconds < 0.1 then
+		return "<0.1s"
+	end
+	if seconds < 60 then
+		return string.format("%.1fs", seconds)
+	end
+	local whole = math.floor(seconds)
+	return string.format("%d:%02d", math.floor(whole / 60), whole % 60)
+end
+
+local function FormatSpeed(bytesPerSecond)
+	if bytesPerSecond >= 1024^2 then
+		return string.format("%.1f MiB/s", bytesPerSecond / 1024^2)
+	end
+	if bytesPerSecond >= 1024 then
+		return string.format("%.1f KiB/s", bytesPerSecond / 1024)
+	end
+	return string.format("%.0f B/s", bytesPerSecond)
+end
+
 local function CreateDownloadEntry(downloadData)
 	local Configuration = WG.Chobby.Configuration
 
@@ -65,7 +87,7 @@ local function CreateDownloadEntry(downloadData)
 	local fileType = downloadData.fileType
 	local completionOrder = false
 
-	local sortData = {downloadData.priority - downloadData.id/100000, downloadData.name, statusPriority}
+	local sortData = {downloadData.priority - downloadData.id/100000, downloadData.name, 1, 0}
 
 	local progressBar
 	local statusPriority = 1
@@ -130,7 +152,7 @@ local function CreateDownloadEntry(downloadData)
 	TextBox:New {
 		x = 15 + BUTTON_WIDTH*2,
 		y = 12,
-		right = 0,
+		width = STATUS_POSITION - (15 + BUTTON_WIDTH*2) - 5,
 		height = 20,
 		valign = 'center',
 		objectOverrideFont = Configuration:GetFont(2),
@@ -141,11 +163,22 @@ local function CreateDownloadEntry(downloadData)
 	local statusBox = TextBox:New {
 		x = STATUS_POSITION + 12,
 		y = 12,
-		right = 0,
+		right = SPEED_WIDTH + 5,
 		height = 20,
 		valign = 'center',
 		objectOverrideFont = Configuration:GetFont(2),
 		text = downloadData.removalType or "pending",
+		parent = holder,
+	}
+
+	local speedBox = TextBox:New {
+		y = 12,
+		right = 5,
+		width = SPEED_WIDTH - 10,
+		height = 20,
+		valign = 'center',
+		objectOverrideFont = Configuration:GetFont(2),
+		text = "",
 		parent = holder,
 	}
 
@@ -172,7 +205,26 @@ local function CreateDownloadEntry(downloadData)
 		end
 
 		statusPriority = STATUS_PRIORITY[statusString] or 1
-		statusBox:SetText(downloadData.fromFastCDN and (NAME_MAP.success .. " (ZkLib)") or NAME_MAP[statusString] or "")
+		local statusText = NAME_MAP[statusString] or ""
+		local speedText = ""
+		local speed = 0
+		local elapsed = downloadData.elapsed
+		if statusString == "success" then
+			if downloadData.fromFastCDN then
+				statusText = statusText .. " (ZkLib)"
+				if elapsed then statusText = statusText .. " · " .. FormatElapsed(elapsed) end
+			end
+			if elapsed and elapsed > 0 and downloadData.transferredBytes then
+				speed = downloadData.transferredBytes / elapsed
+				speedText = FormatSpeed(speed) .. " avg · " .. FormatElapsed(elapsed)
+			end
+		elseif not downloadData.removalType and downloadData.active and elapsed then
+			speed = downloadData.currentSpeed or 0
+			speedText = FormatSpeed(speed) .. " · " .. FormatElapsed(elapsed)
+		end
+		statusBox:SetText(statusText)
+		speedBox:SetText(speedText)
+		sortData[4] = speed
 
 		local buttons = BUTTON_MAP[statusString]
 
@@ -186,7 +238,8 @@ local function CreateDownloadEntry(downloadData)
 	local externalFunctions = {}
 
 	function externalFunctions.SetProgress(sizeCurrent, sizeTotal)
-		if sizeCurrent == 0 then
+		if sizeCurrent <= 0 or sizeTotal <= 0 then
+			UpdateStatus()
 			return
 		end
 
@@ -194,7 +247,7 @@ local function CreateDownloadEntry(downloadData)
 			progressBar = Progressbar:New {
 				x = STATUS_POSITION,
 				y = 2,
-				right = 2,
+				right = SPEED_WIDTH + 5,
 				bottom = 2,
 				value = 0,
 				parent = holder,
@@ -288,7 +341,8 @@ local function InitializeControls(window)
 	local headings = {
 		{name = "Order", x = 5, width = 2*BUTTON_WIDTH + 7},
 		{name = "Name", x = 2*BUTTON_WIDTH + 12, width = STATUS_POSITION - 2*BUTTON_WIDTH - 9},
-		{name = "Status", x = STATUS_POSITION + 3, right = 5},
+		{name = "Status", x = STATUS_POSITION + 3, right = SPEED_WIDTH + 5},
+		{name = "Speed", right = 5, width = SPEED_WIDTH - 10},
 	}
 
 	downloadList = WG.Chobby.SortableList(listHolder, headings, nil, nil, false)
@@ -355,6 +409,7 @@ local function InitializeControls(window)
 	local function DownloadProgress(_, _, sizeCurrent, sizeTotal, name)
 		if downloads[name] then
 			downloads[name].SetProgress(sizeCurrent, sizeTotal)
+			if downloadList.sortBy == 4 then downloadList:UpdateOrder() end
 		end
 	end
 
