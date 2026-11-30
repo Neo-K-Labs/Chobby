@@ -218,7 +218,6 @@ local function CreateDownloadEntry(downloadData)
 		if statusString == "success" then
 			if downloadData.fromFastCDN then
 				statusText = statusText .. " (ZkLib)"
-				if elapsed then statusText = statusText .. "\n" .. FormatElapsed(elapsed) end
 			end
 			if elapsed and elapsed > 0 and downloadData.transferredBytes then
 				speed = downloadData.transferredBytes / elapsed
