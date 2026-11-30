@@ -17,9 +17,11 @@ end
 --------------------------------------------------------------------------------
 -- Configuration
 
-local STATUS_POSITION = 390
-local BUTTON_WIDTH = 78
-local SPEED_WIDTH = 175
+local ORDER_WIDTH = 74
+local NAME_LEFT = ORDER_WIDTH + 8
+local STATUS_LEFT, NAME_RIGHT = "42%", "59%"
+local SPEED_LEFT, STATUS_RIGHT = "73%", "28%"
+local ROW_HEIGHT = 52
 
 local STATUS_PRIORITY = {
 	active = 1,
@@ -102,10 +104,10 @@ local function CreateDownloadEntry(downloadData)
 	}
 
 	local retryButton = Button:New {
-		x = 7 + BUTTON_WIDTH + 4,
+		x = 3,
 		y = 3,
 		bottom = 3,
-		width = BUTTON_WIDTH - 4,
+		width = ORDER_WIDTH - 4,
 		caption = i18n("retry"),
 		objectOverrideFont = WG.Chobby.Configuration:GetButtonFont(2),
 		classname = "action_button",
@@ -118,10 +120,10 @@ local function CreateDownloadEntry(downloadData)
 	}
 
 	local cancelButton = Button:New {
-		x = 7 + BUTTON_WIDTH + 4,
+		x = 3,
 		y = 3,
 		bottom = 3,
-		width = BUTTON_WIDTH - 4,
+		width = ORDER_WIDTH - 4,
 		caption = i18n("cancel"),
 		objectOverrideFont = WG.Chobby.Configuration:GetButtonFont(2),
 		classname = "negative_button",
@@ -137,7 +139,7 @@ local function CreateDownloadEntry(downloadData)
 		x = 3,
 		y = 3,
 		bottom = 3,
-		width = BUTTON_WIDTH + 4,
+		width = ORDER_WIDTH - 4,
 		caption = i18n("to_front"),
 		objectOverrideFont = WG.Chobby.Configuration:GetButtonFont(2),
 		classname = "action_button",
@@ -150,33 +152,37 @@ local function CreateDownloadEntry(downloadData)
 	}
 
 	TextBox:New {
-		x = 15 + BUTTON_WIDTH*2,
-		y = 12,
-		width = STATUS_POSITION - (15 + BUTTON_WIDTH*2) - 5,
-		height = 20,
-		valign = 'center',
+		x = NAME_LEFT,
+		y = 5,
+		right = NAME_RIGHT,
+		bottom = 4,
+		padding = {4, 0, 6, 0},
+		autoHeight = false,
+		tooltip = downloadData.name,
 		objectOverrideFont = Configuration:GetFont(2),
 		text = downloadData.name,
 		parent = holder,
 	}
 
 	local statusBox = TextBox:New {
-		x = STATUS_POSITION + 12,
-		y = 12,
-		right = SPEED_WIDTH + 5,
-		height = 20,
-		valign = 'center',
+		x = STATUS_LEFT,
+		y = 5,
+		right = STATUS_RIGHT,
+		bottom = 4,
+		padding = {6, 0, 6, 0},
+		autoHeight = false,
 		objectOverrideFont = Configuration:GetFont(2),
 		text = downloadData.removalType or "pending",
 		parent = holder,
 	}
 
 	local speedBox = TextBox:New {
-		y = 12,
+		x = SPEED_LEFT,
+		y = 5,
 		right = 5,
-		width = SPEED_WIDTH - 10,
-		height = 20,
-		valign = 'center',
+		bottom = 4,
+		padding = {6, 0, 0, 0},
+		autoHeight = false,
 		objectOverrideFont = Configuration:GetFont(2),
 		text = "",
 		parent = holder,
@@ -212,15 +218,15 @@ local function CreateDownloadEntry(downloadData)
 		if statusString == "success" then
 			if downloadData.fromFastCDN then
 				statusText = statusText .. " (ZkLib)"
-				if elapsed then statusText = statusText .. " · " .. FormatElapsed(elapsed) end
+				if elapsed then statusText = statusText .. "\n" .. FormatElapsed(elapsed) end
 			end
 			if elapsed and elapsed > 0 and downloadData.transferredBytes then
 				speed = downloadData.transferredBytes / elapsed
-				speedText = FormatSpeed(speed) .. " avg · " .. FormatElapsed(elapsed)
+				speedText = FormatSpeed(speed) .. " avg\n" .. FormatElapsed(elapsed)
 			end
 		elseif not downloadData.removalType and downloadData.active and elapsed then
 			speed = downloadData.currentSpeed or 0
-			speedText = FormatSpeed(speed) .. " · " .. FormatElapsed(elapsed)
+			speedText = FormatSpeed(speed) .. "\n" .. FormatElapsed(elapsed)
 		end
 		statusBox:SetText(statusText)
 		speedBox:SetText(speedText)
@@ -245,9 +251,9 @@ local function CreateDownloadEntry(downloadData)
 
 		if not progressBar then
 			progressBar = Progressbar:New {
-				x = STATUS_POSITION,
+				x = STATUS_LEFT,
 				y = 2,
-				right = SPEED_WIDTH + 5,
+				right = STATUS_RIGHT,
 				bottom = 2,
 				value = 0,
 				parent = holder,
@@ -339,13 +345,13 @@ local function InitializeControls(window)
 	}
 
 	local headings = {
-		{name = "Order", x = 5, width = 2*BUTTON_WIDTH + 7},
-		{name = "Name", x = 2*BUTTON_WIDTH + 12, width = STATUS_POSITION - 2*BUTTON_WIDTH - 9},
-		{name = "Status", x = STATUS_POSITION + 3, right = SPEED_WIDTH + 5},
-		{name = "Speed", right = 5, width = SPEED_WIDTH - 10},
+		{name = "Order", x = 5, width = ORDER_WIDTH},
+		{name = "Name", x = NAME_LEFT, right = NAME_RIGHT},
+		{name = "Status", x = STATUS_LEFT, right = STATUS_RIGHT},
+		{name = "Speed", x = SPEED_LEFT, right = 5},
 	}
 
-	downloadList = WG.Chobby.SortableList(listHolder, headings, nil, nil, false)
+	downloadList = WG.Chobby.SortableList(listHolder, headings, ROW_HEIGHT, nil, false)
 
 	local function AddCurrentDownloads()
 		local queue, finished = WG.DownloadHandler.GetDownloadQueue()
