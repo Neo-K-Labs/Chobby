@@ -18,6 +18,7 @@ local function BooleanOption(name, key, default)
 	return {
 		name = name,
 		type = "bool",
+		noSave = true,
 		simpleMode = true,
 		everyMode = true,
 		value = Spring.GetConfigInt(key, default and 1 or 0) == 1,
@@ -31,6 +32,7 @@ local function SensitivityOption(name, key)
 	return {
 		name = name,
 		type = "number",
+		noSave = true,
 		simpleMode = true,
 		everyMode = true,
 		value = Spring.GetConfigFloat(key, 1),
@@ -59,18 +61,11 @@ options = {
 	},
 }
 
-options.threeFinger.noSave = true
 options.threeFinger.desc = "When off, tilt only with Option + two fingers. Changes apply immediately."
 
 function widget:Initialize()
 	if Platform.osFamily ~= "MacOS" and Platform.osFamily ~= "MacOSX" then
 		widgetHandler:RemoveWidget(self)
 		return
-	end
-	for _, key in ipairs(options_order) do
-		local option = options[key]
-		if option.OnChange then
-			option:OnChange()
-		end
 	end
 end

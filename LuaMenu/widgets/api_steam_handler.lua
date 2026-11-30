@@ -86,6 +86,11 @@ function SteamHandler.SteamOnline(authToken, joinFriendID, friendList, suggested
 		Spring.Echo("Loopback error: Sent steam before Configuration initialization")
 		return
 	end
+	if Platform.osFamily == "MacOS" or Platform.osFamily == "MacOSX" then
+		if not authToken or authToken == "" then return end
+		-- The macOS helper sends a ticket only when the launcher enables Steam login.
+		Configuration:SetConfigValue("wantAuthenticateWithSteam", true)
+	end
 	Spring.Echo("SteamOnline", "Received")
 	Configuration:SetConfigValue("canAuthenticateWithSteam", true)
 	Configuration:SetConfigValue("suggestedNameFromSteam", suggestedNameFromSteam)

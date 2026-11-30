@@ -10,7 +10,7 @@ options_order = {"retina", "metalFX", "hdr", "gpuSharing", "displayLink", "notch
 
 local restartPrompt
 
-local function ShowRestartPrompt(message)
+local function ShowRestartPrompt()
 	if restartPrompt then restartPrompt:Dispose() end
 	local Chili = WG.Chili
 	restartPrompt = Chili.Window:New {
@@ -19,7 +19,7 @@ local function ShowRestartPrompt(message)
 	}
 	Chili.TextBox:New {
 		parent = restartPrompt, x = 15, y = 25, right = 15, height = 85,
-		text = message or "Quit Zero-K completely and reopen it to apply the new Retina mode. Starting another battle will not apply it.",
+		text = "Quit Zero-K completely and reopen it to apply the new Retina mode. Starting another battle will not apply it.",
 		font = {size = 16},
 	}
 	Chili.Button:New {
@@ -31,8 +31,8 @@ end
 
 options = {
 	retina = {
-		name = "Retina rendering (restart required)",
-		desc = "Standard uses the least bandwidth. Retina text and UI keeps the world at standard resolution. Full Retina also draws the main game scene at backing resolution and costs more GPU time. Restart Zero-K after changing this setting.",
+		name = "Retina rendering",
+		desc = "Retina text and UI keeps the world at standard resolution. Full Retina also draws the world at backing resolution. Switching to or from Standard requires restarting Zero-K.",
 		type = "list",
 		noSave = true,
 		value = tostring(Spring.GetConfigInt("MacRetinaMode", 1)),
@@ -45,12 +45,10 @@ options = {
 		},
 		OnChange = function(self)
 			local mode = tonumber(self.value)
-			if Spring.GetConfigInt("MacRetinaMode", 1) == mode then return end
+			local previous = Spring.GetConfigInt("MacRetinaMode", 1)
+			if previous == mode then return end
 			Spring.SetConfigInt("MacRetinaMode", mode)
-			if Spring.SendLuaMenuMsg then
-				Spring.SendLuaMenuMsg("macRetinaMode " .. mode)
-			end
-			ShowRestartPrompt()
+			if previous == 0 or mode == 0 then ShowRestartPrompt() end
 		end,
 	},
 	metalFX = {
@@ -61,9 +59,6 @@ options = {
 		OnChange = function(self)
 			local enabled = self.value and 1 or 0
 			Spring.SetConfigInt("MacMetalFXSpatial", enabled)
-			if Spring.SendLuaMenuMsg then
-				Spring.SendLuaMenuMsg("macMetalFXSpatial " .. enabled)
-			end
 		end,
 	},
 	hdr = {
@@ -74,9 +69,6 @@ options = {
 		OnChange = function(self)
 			local enabled = self.value and 1 or 0
 			Spring.SetConfigInt("MacHDR", enabled)
-			if Spring.SendLuaMenuMsg then
-				Spring.SendLuaMenuMsg("macHDR " .. enabled)
-			end
 		end,
 	},
 	gpuSharing = {
@@ -87,9 +79,6 @@ options = {
 		OnChange = function(self)
 			local enabled = self.value and 1 or 0
 			Spring.SetConfigInt("MacGPUSharing", enabled)
-			if Spring.SendLuaMenuMsg then
-				Spring.SendLuaMenuMsg("macGPUSharing " .. enabled)
-			end
 		end,
 	},
 	displayLink = {
@@ -100,7 +89,6 @@ options = {
 		OnChange = function(self)
 			local enabled = self.value and 1 or 0
 			Spring.SetConfigInt("MacDisplayLink", enabled)
-			if Spring.SendLuaMenuMsg then Spring.SendLuaMenuMsg("macDisplayLink " .. enabled) end
 		end,
 	},
 	notch = {
@@ -112,8 +100,6 @@ options = {
 			local enabled = self.value and 1 or 0
 			if Spring.GetConfigInt("MacNotchFullscreen", 0) == enabled then return end
 			Spring.SetConfigInt("MacNotchFullscreen", enabled)
-			if Spring.SendLuaMenuMsg then Spring.SendLuaMenuMsg("macNotchFullscreen " .. enabled) end
-			ShowRestartPrompt("Quit Zero-K completely and reopen it to apply notchful fullscreen. Content may be hidden behind the notch.")
 		end,
 	},
 	fps = {

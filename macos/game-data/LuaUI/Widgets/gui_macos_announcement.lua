@@ -10,9 +10,32 @@ function widget:GetInfo()
 end
 
 local started = false
-local markCommander = false
+local markerPending = true
 local myPlayerID
 local markerPosition
+
+local function announcementValue(key, fallback)
+	-- Read the launcher's current preferences from the engine's write directory.
+	local file = io.open("macos-start-messages.cfg", "r")
+	if file then
+		for line in file:lines() do
+			local value = line:match("^" .. key .. "%s*=%s*(%d+)%s*$")
+			if value then
+				file:close()
+				return tonumber(value)
+			end
+		end
+		file:close()
+	end
+	return Spring.GetConfigInt(key, fallback)
+end
+
+local function announcementText(mapMarker)
+	local wording = announcementValue("MacAnnounceWording", 0)
+	if wording == 1 then return "Playing on ZkMacOS" end
+	if wording == 2 then return "Playing on a laptop" end
+	return mapMarker and "Playing on MacOS" or "Playing on macOS"
+end
 
 function widget:Initialize()
 	if (Platform.osFamily ~= "MacOS" and Platform.osFamily ~= "MacOSX")
@@ -27,17 +50,13 @@ function widget:GameStart()
 	end
 	started = true
 	myPlayerID = Spring.GetMyPlayerID()
-	markCommander = Spring.GetConfigInt("MacAnnounceMarker", 1) == 1
-	if Spring.GetConfigInt("MacAnnounceChat", 0) == 1 then
-		Spring.SendCommands("say Playing on ZkMacOS; sorry if technical issues disconnect me.")
-	end
-	if not markCommander then
-		widgetHandler:RemoveWidget(self)
+	if announcementValue("MacAnnounceChat", 0) == 1 then
+		Spring.SendCommands("say " .. announcementText(false) .. "; sorry if technical issues disconnect me.")
 	end
 end
 
 function widget:GameFrame(frame)
-	if not started or not markCommander or (frame - 1) % 15 ~= 0 then
+	if not started or not markerPending or (frame - 1) % 15 ~= 0 then
 		return
 	end
 	if Spring.GetSpectatingState() then
@@ -67,8 +86,10 @@ function widget:GameFrame(frame)
 	-- Zero-K erases commander start markers on frame 4. Allow that networked
 	-- cleanup to finish before placing our ordinary, persistent map marker.
 	if markerPosition and frame >= 30 then
-		Spring.MarkerAddPoint(markerPosition[1], markerPosition[2], markerPosition[3], "Playing on MacOS", false)
-		markCommander = false
+		if announcementValue("MacAnnounceMarker", 1) == 1 then
+			Spring.MarkerAddPoint(markerPosition[1], markerPosition[2], markerPosition[3], announcementText(true), false)
+		end
+		markerPending = false
 		widgetHandler:RemoveWidget(self)
 	end
 end

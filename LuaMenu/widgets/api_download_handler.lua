@@ -24,6 +24,13 @@ local topPriority = 0
 local removedDownloads = {}
 
 local requestUpdate = false
+local mapCacheDirty = true
+local lastRoomMap
+local lastDownloadedMap
+local lastStreamMaps
+local lastCacheLimit
+local lastCacheAge
+local lastCacheTrim
 
 local USE_WRAPPER_DOWNLOAD = true
 
@@ -182,6 +189,10 @@ local function RemoveDownload(name, fileType, putInRemoveList, removalType)
 	fileType = downloadQueue[index].fileType or fileType
 
 	if removalType == "success" then
+		if fileType == "map" then
+			lastDownloadedMap = name
+			mapCacheDirty = true
+		end
 		CallListeners("DownloadFinished", downloadQueue[index].id, name, fileType)
 	else
 		CallListeners("DownloadFailed", downloadQueue[index].id, removalType, name, fileType)
@@ -360,7 +371,34 @@ end
 --------------------------------------------------------------------------------
 -- Widget Interface
 
+local function UpdateMacMapCache()
+	if not VFS.TrimMacMapCache or not WG.BattleRoomWindow or Spring.GetGameName() ~= "" then
+		return
+	end
+	for i = 1, #downloadQueue do
+		if downloadQueue[i].active then return end
+	end
+	local roomMap = WG.BattleRoomWindow.GetCurrentMap()
+	local streamMaps = Spring.GetConfigInt("MacStreamMaps", 0) == 1
+	local limit = Spring.GetConfigInt("MacMapCacheMiB", 0)
+	local maxAge = Spring.GetConfigInt("MacMapCacheDays", 0)
+	local checkAge = maxAge > 0 and not streamMaps
+	local ageCheckDue = checkAge and (not lastCacheTrim or Spring.DiffTimers(Spring.GetTimer(), lastCacheTrim) >= 3600)
+	if roomMap ~= lastRoomMap then
+		lastDownloadedMap = nil
+		mapCacheDirty = true
+	end
+	if mapCacheDirty or streamMaps ~= lastStreamMaps or limit ~= lastCacheLimit or maxAge ~= lastCacheAge or ageCheckDue then
+		VFS.TrimMacMapCache(roomMap or (streamMaps and lastDownloadedMap) or "")
+		mapCacheDirty = false
+		lastRoomMap, lastStreamMaps, lastCacheLimit = roomMap, streamMaps, limit
+		lastCacheAge = maxAge
+		lastCacheTrim = checkAge and Spring.GetTimer() or nil
+	end
+end
+
 function widget:Update()
+	UpdateMacMapCache()
 	if requestUpdate then
 		DownloadQueueUpdate()
 	end
@@ -425,6 +463,9 @@ local function TestDownload()
 end
 
 local function GetRequiredDownloads()
+	if VFS.TrimMacMapCache and Spring.GetConfigInt("MacStreamMaps", 0) == 1 then
+		return
+	end
 	local Configuration = WG.Chobby.Configuration
 	local campaignStartMaps = Configuration.campaignConfig and Configuration.campaignConfig.planetDefs
 	if campaignStartMaps then

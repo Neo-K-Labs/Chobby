@@ -546,25 +546,22 @@ function Configuration:SetConfigData(data)
 		self.settingsVersion = settingsVersion
 	end
 
-	if data.settingsMenuValues then
-		for name, value in pairs(data.settingsMenuValues) do
-			-- Shared display settings use the engine value, including manual
-			-- springsettings.cfg edits, rather than a saved lobby selection.
-			if name ~= "MacRetinaMode" and name ~= "MacMetalFXSpatial" and name ~= "MacNotchFullscreen" and name ~= "MacDisplayLink" and name ~= "MacHDR" and name ~= "MacGPUSharing" then self:SetSettingsConfigOption(name, value) end
+	if Platform.osFamily == "MacOS" or Platform.osFamily == "MacOSX" then
+		-- Old Chobby saves must not overwrite the engine settings managed by the launcher.
+		for _, name in ipairs({"MacRetinaMode", "MacMetalFXSpatial", "MacHDR", "MacGPUSharing",
+			"MacDisplayLink", "MacNotchFullscreen", "MacAnnounceChat", "MacAnnounceMarker", "MacDisableAllTelemetry",
+			"MacAutomaticCrashReporting", "MacAutomaticErrorReporting", "MacReportReplay", "MacReportLogs",
+			"MacReportScreenshot", "MacReportConfiguration"}) do
+			self.game_settings[name] = nil
+			self.settingsMenuValues[name] = nil
 		end
 	end
-	local retinaSetting = self.gameConfig.settingsNames.MacRetinaMode
-	if retinaSetting then self:SetSettingsConfigOption("MacRetinaMode", retinaSetting.defaultFunction()) end
-	local metalFXSetting = self.gameConfig.settingsNames.MacMetalFXSpatial
-	if metalFXSetting then self:SetSettingsConfigOption("MacMetalFXSpatial", metalFXSetting.defaultFunction()) end
-	local sharingSetting = self.gameConfig.settingsNames.MacGPUSharing
-	if sharingSetting then self:SetSettingsConfigOption("MacGPUSharing", sharingSetting.defaultFunction()) end
-	local displayLinkSetting = self.gameConfig.settingsNames.MacDisplayLink
-	if displayLinkSetting then self:SetSettingsConfigOption("MacDisplayLink", displayLinkSetting.defaultFunction()) end
-	local hdrSetting = self.gameConfig.settingsNames.MacHDR
-	if hdrSetting then self:SetSettingsConfigOption("MacHDR", hdrSetting.defaultFunction()) end
-	local notchSetting = self.gameConfig.settingsNames.MacNotchFullscreen
-	if notchSetting then self:SetSettingsConfigOption("MacNotchFullscreen", notchSetting.defaultFunction()) end
+
+	if data.settingsMenuValues then
+		for name, value in pairs(data.settingsMenuValues) do
+			self:SetSettingsConfigOption(name, value)
+		end
+	end
 end
 
 function Configuration:GetConfigData()

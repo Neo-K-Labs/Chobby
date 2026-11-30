@@ -20,6 +20,7 @@ end
 
 local battleStartDisplay = 1
 local lobbyFullscreen = 1
+local isMac = Platform.osFamily == "MacOS" or Platform.osFamily == "MacOSX"
 
 local FUDGE = 0
 
@@ -199,6 +200,10 @@ local function SetLobbyFullscreenMode_Sane(mode, borderOverride)
 end
 
 local function SetLobbyFullscreenMode(mode, borderOverride)
+	if isMac then
+		return -- The lobby and match share the engine's native window.
+	end
+
 	mode = mode or delayedModeSet
 	borderOverride = borderOverride or delayedBorderOverride
 	if mode == currentMode and (not borderOverride) then
@@ -314,6 +319,10 @@ local function SetLobbyFullscreenMode(mode, borderOverride)
 end
 
 local function SaveLobbyDisplayMode()
+	if isMac then
+		return
+	end
+
 	local Configuration = WG.Chobby.Configuration
 	if (currentMode == 2 or not currentMode) and lobbyFullscreen == 2 then
 		SaveWindowPos()
@@ -686,68 +695,6 @@ local function AddNumberSetting(offset, caption, desc, key, default, minVal, max
 	return label, numberInput, offset + ITEM_OFFSET
 end
 
-local function GetTelemetryTabControls()
-	local Configuration = WG.Chobby.Configuration
-	local children, offset = {}, 0
-	if Platform.osFamily == "MacOS" or Platform.osFamily == "MacOSX" then
-		local crashControl, errorControl
-		crashControl, offset = AddCheckboxSetting(offset, "Automatic Crash Reporting", "macAutomaticCrashReporting", true,
-			function(enabled)
-				if enabled and Configuration.macDisableAllTelemetry then crashControl:SetToggle(false); return end
-				Spring.SetConfigInt("MacAutomaticCrashReporting", enabled and 1 or 0)
-			end,
-			"Send filtered crash reports strongly linked to the macOS port through Sentry. Includes versions, commits and a crash stack; optional attachments follow the switches below. Sentry receives your IP address. When off, you are asked before sending each qualifying crash report. On by default.")
-		children[#children + 1] = crashControl
-		errorControl, offset = AddCheckboxSetting(offset, "Automatic Error Reporting", "macAutomaticErrorReporting", false,
-			function(enabled)
-				if enabled and Configuration.macDisableAllTelemetry then errorControl:SetToggle(false); return end
-				Spring.SetConfigInt("MacAutomaticErrorReporting", enabled and 1 or 0)
-			end,
-			"Also send recognized macOS-port errors through Sentry without asking. Independent of Automatic Crash Reporting. Sends technical error identifiers, versions and commits with optional attachments controlled below. Sentry receives your IP address. Off by default.")
-		children[#children + 1] = errorControl
-		children[#children + 1], offset = AddCheckboxSetting(offset, "Disable All Telemetry", "macDisableAllTelemetry", false,
-			function(disabled)
-				Spring.SetConfigInt("MacDisableAllTelemetry", disabled and 1 or 0)
-				if disabled then
-					crashControl:SetToggle(false)
-					errorControl:SetToggle(false)
-					Configuration:SetConfigValue("macAutomaticCrashReporting", false)
-					Configuration:SetConfigValue("macAutomaticErrorReporting", false)
-					Spring.SetConfigInt("MacAutomaticCrashReporting", 0)
-					Spring.SetConfigInt("MacAutomaticErrorReporting", 0)
-				end
-			end,
-			"Requires restarting Zero-K to take effect, including when turning this off. After restart, forces both automatic reporting options off, suppresses crash-report prompts and prevents all Sentry communication. This does not disable game networking or update checks.")
-	end
-
-
-	for _, option in ipairs({
-		{"Replay and game timestamp", "macReportReplay", "MacReportReplay"},
-		{"Full logs", "macReportLogs", "MacReportLogs"},
-		{"Engine screenshot", "macReportScreenshot", "MacReportScreenshot"},
-		{"Configuration data", "macReportConfiguration", "MacReportConfiguration"},
-	}) do
-		local key = option[3]
-		children[#children + 1], offset = AddCheckboxSetting(offset, "Include " .. option[1], option[2], false,
-			function(enabled) Spring.SetConfigInt(key, enabled and 1 or 0) end,
-			"Optional Sentry attachment for automatic reports; also the initial choice for manual reports. Off by default. Logs, replays and images can reveal names, chat and game activity. Configurations are sanitized exports. Missing or oversized files are reported as unavailable. A fresh screenshot cannot be taken after a crash.")
-	end
-	children[#children + 1] = Button:New {
-		x = 20, y = offset, width = 220, height = 30, caption = "Report a Bug…",
-		objectOverrideFont = Configuration:GetFont(2),
-		tooltip = "Review attachments, upload selected diagnostics, then open a prefilled GitHub issue. Manual choices do not change saved settings. With telemetry disabled, only GitHub is opened.",
-		OnClick = {function()
-			local export = {settingsMenuValues = Configuration.settingsMenuValues, game_settings = Configuration.game_settings}
-			local config = io.open("macos-report-lobby.json", "w")
-			if config then config:write(Spring.Utilities.json.encode(export)); config:close() end
-			local request = io.open("macos-report-request", "w")
-			if request then request:write(tostring(os.time())); request:close() end
-		end},
-	}
-
-	return children
-end
-
 local function GetLobbyTabControls()
 	local freezeSettings = true
 
@@ -1037,7 +984,9 @@ local function GetLobbyTabControls()
 	offset = offset + ITEM_OFFSET
 
 	if not Configuration.gameConfig.disableSteam then
-		children[#children + 1], offset = AddCheckboxSetting(offset, i18n("login_with_steam"), "wantAuthenticateWithSteam", true)
+		if not isMac then
+			children[#children + 1], offset = AddCheckboxSetting(offset, i18n("login_with_steam"), "wantAuthenticateWithSteam", true)
+		end
 		children[#children + 1], offset = AddCheckboxSetting(offset, i18n("use_steam_browser"), "useSteamBrowser", true)
 	end
 	children[#children + 1], offset = AddCheckboxSetting(offset, "Multiplayer in new window", "multiplayerLaunchNewSpring", true)
@@ -1784,10 +1733,6 @@ local function InitializeControls(window)
 		MakeTab("Lobby", GetLobbyTabControls())
 	}
 
-	if Platform.osFamily == "MacOS" or Platform.osFamily == "MacOSX" then
-		tabs[#tabs + 1] = MakeTab("Telemetry", GetTelemetryTabControls())
-	end
-
 	local settingsFile = WG.Chobby.Configuration.gameConfig.settingsConfig
 	local settingsDefault = WG.Chobby.Configuration.gameConfig.settingsDefault
 
@@ -1868,6 +1813,18 @@ function SettingsWindow.OpenTab(tabName)
 	end
 end
 
+local function WriteNativeSettings(write)
+	for _, key in ipairs({"MacWindowMode", "Fullscreen", "WindowPosX", "WindowPosY", "XResolutionWindowed", "YResolutionWindowed",
+		"MacRetinaMode", "MacMetalFXSpatial", "MacHDR", "MacGPUSharing", "MacDisplayLink", "MacNotchFullscreen",
+		"MacAnnounceChat", "MacAnnounceMarker", "MacDisableAllTelemetry", "MacAutomaticCrashReporting",
+		"MacAutomaticErrorReporting", "MacReportReplay", "MacReportLogs", "MacReportScreenshot", "MacReportConfiguration"}) do
+		local value = Spring.GetConfigInt(key)
+		if value ~= nil then
+			write(key, value)
+		end
+	end
+end
+
 function SettingsWindow.WriteGameSpringsettings(fileName)
 	local settingsFile, errorMessage = io.open(fileName, 'w+')
 	if not settingsFile then
@@ -1884,6 +1841,12 @@ function SettingsWindow.WriteGameSpringsettings(fileName)
 	local settingsOverride = WG.Chobby.Configuration.fixedSettingsOverride
 	for key, value in pairs(gameSettings) do
 		WriteToFile(key, (settingsOverride and settingsOverride[key]) or value)
+	end
+
+	if isMac then
+		WriteNativeSettings(WriteToFile)
+		settingsFile:close()
+		return
 	end
 
 	local screenX, screenY = Spring.GetScreenGeometry()
@@ -1947,6 +1910,11 @@ function SettingsWindow.GetSettingsString()
 	local settingsOverride = conf.fixedSettingsOverride
 	for key, value in pairs(gameSettings) do
 		WriteSetting(key, (settingsOverride and settingsOverride[key]) or value)
+	end
+
+	if isMac then
+		WriteNativeSettings(WriteSetting)
+		return settingsString
 	end
 
 	local screenX, screenY = Spring.GetScreenGeometry()
@@ -2026,21 +1994,6 @@ local onBattleAboutToStart
 
 local function DelayedInitialize()
 	local Configuration = WG.Chobby.Configuration
-	if Platform.osFamily == "MacOS" or Platform.osFamily == "MacOSX" then
-		if Configuration.macAutomaticCrashReporting == nil then
-			Configuration:SetConfigValue("macAutomaticCrashReporting", true)
-		end
-		if Configuration.macDisableAllTelemetry then
-			Configuration:SetConfigValue("macAutomaticCrashReporting", false)
-			Configuration:SetConfigValue("macAutomaticErrorReporting", false)
-		end
-		for _, suffix in ipairs({"Replay", "Logs", "Screenshot", "Configuration"}) do
-			Spring.SetConfigInt("MacReport" .. suffix, Configuration["macReport" .. suffix] and 1 or 0)
-		end
-		Spring.SetConfigInt("MacDisableAllTelemetry", Configuration.macDisableAllTelemetry and 1 or 0)
-		Spring.SetConfigInt("MacAutomaticCrashReporting", Configuration.macAutomaticCrashReporting and 1 or 0)
-		Spring.SetConfigInt("MacAutomaticErrorReporting", Configuration.macAutomaticErrorReporting and 1 or 0)
-	end
 	battleStartDisplay = Configuration.game_fullscreen or 1
 	lobbyFullscreen = Configuration.lobby_fullscreen or 1
 end
@@ -2060,7 +2013,7 @@ function widget:Initialize()
 		-- Settings which rely on io
 		local gameSettings = Configuration.game_settings
 	
-		if lobbyFullscreen ~= battleStartDisplay or battleStartDisplay >= 4 then
+		if not isMac and (lobbyFullscreen ~= battleStartDisplay or battleStartDisplay >= 4) then
 			SetLobbyFullscreenMode(battleStartDisplay)
 
 			if battleStartDisplay == 1 then -- Borderless Window

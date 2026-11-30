@@ -2361,15 +2361,19 @@ function BattleRoomWindow.ClearChatHistory()
 	end
 end
 
-function BattleRoomWindow.IsCurrentMap(map)
+function BattleRoomWindow.GetCurrentMap()
 	if not battleLobby then
-		return false
+		return
 	end
 	local myBattle = battleLobby:GetMyBattleID() and battleLobby:GetBattle(battleLobby:GetMyBattleID())
 	if not myBattle then
-		return false
+		return
 	end
-	return myBattle.mapName == map
+	return myBattle.mapName
+end
+
+function BattleRoomWindow.IsCurrentMap(map)
+	return map ~= nil and BattleRoomWindow.GetCurrentMap() == map
 end
 
 local function DelayedInitialize()
