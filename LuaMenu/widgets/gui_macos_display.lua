@@ -2,9 +2,10 @@
 -- macOS port changes assisted by OpenAI Codex.
 function widget:GetInfo()
 	return {name = "macOS Display", desc = "Handles macOS lobby diagnostic requests",
-		author = "Zero-K macOS port", license = "GNU GPL v2 or later", layer = 0, enabled = true}
+		author = "Zero-K macOS port", license = "GNU GPL v2 or later", layer = -1001, enabled = true}
 end
 
+local captureRequested = false
 local lastCheck = Spring.GetTimer()
 function widget:Update()
 	if Platform.osFamily ~= "MacOS" and Platform.osFamily ~= "MacOSX" then return end
@@ -31,6 +32,15 @@ function widget:Update()
 	if request then
 		request:close()
 		os.remove("macos-report-screenshot")
-		Spring.SendCommands("screenshot png")
+		captureRequested = true
 	end
+end
+
+function widget:DrawScreen()
+	if not captureRequested then return end
+	captureRequested = false
+	if Spring.GetConfigInt("MacDisableAllTelemetry", 0) == 1 or Spring.GetGameName() ~= "" then return end
+	local width, height = gl.GetViewSizes()
+	Spring.CreateDir("screenshots")
+	gl.SaveImage(0, 0, width, height, "screenshots/macos-report-lobby.png")
 end
