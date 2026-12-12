@@ -2,7 +2,9 @@
 -- macOS port changes assisted by OpenAI Codex.
 function widget:GetInfo()
 	return {name = "macOS Display", desc = "Handles macOS lobby diagnostic requests",
-		author = "Zero-K macOS port", license = "GNU GPL v2 or later", layer = -1001, enabled = true}
+		author = "Zero-K macOS port", license = "GNU GPL v2 or later", enabled = true,
+		-- DrawScreen runs in reverse order. Capture after Chili (API layer -1000).
+		api = true, layer = -1001}
 end
 
 local captureRequested = false
