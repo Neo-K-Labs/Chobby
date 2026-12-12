@@ -72,8 +72,8 @@ options = {
 		end,
 	},
 	gpuSharing = {
-		name = "GPU resource sharing",
-		desc = "Experimental GPU resource sharing for MetalFX and SDR presentation. Avoids CPU pixel transfers but still waits for GPU completion. Applies immediately. HDR display output always requires sharing, even when this switch is off. Unsupported resources fall back to CPU transfers.",
+		name = "Neo renderer",
+		desc = "Experimental renderer that shares GPU textures directly with Metal to reduce CPU overhead. Applies immediately. HDR display output always requires sharing, even when this switch is off. Unsupported resources fall back to CPU transfers.",
 		type = "bool", noSave = true, simpleMode = true, everyMode = true,
 		value = Spring.GetConfigInt("MacGPUSharing", 0) == 1,
 		OnChange = function(self)
