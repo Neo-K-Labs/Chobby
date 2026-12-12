@@ -5,12 +5,12 @@ function widget:GetInfo()
 		author = "Zero-K macOS port", license = "GNU GPL v2 or later", layer = 0, enabled = true}
 end
 
-local reportElapsed = 0
-function widget:Update(dt)
+local lastCheck = Spring.GetTimer()
+function widget:Update()
 	if Platform.osFamily ~= "MacOS" and Platform.osFamily ~= "MacOSX" then return end
-	reportElapsed = reportElapsed + dt
-	if reportElapsed < 1 then return end
-	reportElapsed = 0
+	local now = Spring.GetTimer()
+	if Spring.DiffTimers(now, lastCheck) < 1 then return end
+	lastCheck = now
 	if Spring.GetConfigInt("MacDisableAllTelemetry", 0) == 1 then return end
 	local configuration = WG.Chobby and WG.Chobby.Configuration
 	local exportRequest = io.open("macos-report-configuration", "r")
