@@ -90,6 +90,17 @@ end
 local BrowserHandler = {}
 
 function BrowserHandler.OpenUrl(rawUrlString, requireLogin, applyUserIDandName)
+	if Spring.MacOffline then
+		if requireLogin then
+			WG.LoginWindowHandler.TryLogin()
+		elseif WG.WrapperLoopback then
+			WG.WrapperLoopback.OpenUrl(rawUrlString)
+		else
+			Spring.SetClipboard(rawUrlString)
+			WG.TooltipHandler.TooltipOverride("URL copied " .. rawUrlString, 1)
+		end
+		return
+	end
 	local Configuration = WG.Chobby.Configuration
 	if WG.WrapperLoopback then
 		if NeedLogin(rawUrlString) then

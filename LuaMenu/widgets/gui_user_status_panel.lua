@@ -97,6 +97,7 @@ local function InitializeControls(window)
 		objectOverrideFont = WG.Chobby.Configuration:GetFont(2),
 		OnClick = {Logout}
 	}
+	if Spring.MacOffline then btnLogout:Hide() end
 
 	if WG.Chobby.Configuration.gameConfig.link_homePage ~= nil then
 		btnProfile = Button:New {

@@ -523,6 +523,15 @@ function DelayedInitialize()
 		end
 	end
 	WG.DownloadHandler.AddListener("DownloadFinished", downloadFinished)
+	if Spring.MacOffline or Spring.OpenMacReplay then
+		WG.DownloadHandler.AddListener("DownloadFailed", function(_, id, reason, name)
+			if DownloadUpdateFunction and downloading and downloading.downloads[name] then
+				DownloadUpdateFunction = nil
+				downloading = nil
+				MakeExclusiveInformationPopup("Couldn’t download " .. name .. ". Check your internet connection and try again.")
+			end
+		end)
+	end
 
 	local function DownloadProgress(_, _, sizeCurrent, sizeTotal, name)
 		local index = downloading and downloading.downloads[name]

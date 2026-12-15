@@ -20,10 +20,52 @@ end
 local PARTIAL_ADD_NUMBER = 50
 
 local replayListWindow
+local selectingReplay, pendingReplay
 
 --------------------------------------------------------------------------------
 --------------------------------------------------------------------------------
 -- Utilities
+
+local function StartReplay(replayPath, engineName, gameName, mapName)
+	local offEngine = not WG.Chobby.Configuration:IsValidEngineVersion(engineName)
+	if offEngine and Spring.OpenMacReplay then
+		WG.Chobby.InformationPopup("This replay requires engine " .. engineName .. ". This build includes " .. Spring.Utilities.GetEngineVersion() .. ".")
+		return
+	end
+	WG.SteamCoopHandler.AttemptGameStart("replay", gameName, mapName, nil, nil, replayPath, offEngine and engineName)
+end
+
+local function OpenReplay()
+	if selectingReplay or pendingReplay then return end
+	if not WG.WrapperLoopback then
+		WG.Chobby.InformationPopup("The Zero-K helper is unavailable. Restart Zero-K to import a replay.")
+		return
+	end
+	selectingReplay = true
+	Spring.OpenMacReplay()
+	local function Poll()
+		local result, path = Spring.PollMacReplay()
+		if not result then
+			WG.Delay(Poll, 0.1)
+			return
+		end
+		selectingReplay = false
+		if result == "cancel" then return end
+		if result ~= "ok" then
+			WG.Chobby.InformationPopup(result == "invalid" and "This file isn’t a valid Zero-K replay." or "Couldn’t import the replay into the demos folder.")
+			return
+		end
+		pendingReplay = path
+		WG.WrapperLoopback.ReadReplayInfo(path)
+		WG.Delay(function()
+			if pendingReplay == path then
+				pendingReplay = nil
+				WG.Chobby.InformationPopup("The Zero-K helper didn’t respond. Try opening the replay again.")
+			end
+		end, 15)
+	end
+	WG.Delay(Poll, 0.1)
+end
 
 local function CreateReplayEntry(replayPath, engineName, gameName, mapName)
 	local Configuration = WG.Chobby.Configuration
@@ -61,8 +103,7 @@ local function CreateReplayEntry(replayPath, engineName, gameName, mapName)
 				if not replayPath then
 					return
 				end
-				local offEngine = not WG.Chobby.Configuration:IsValidEngineVersion(engineName)
-				WG.SteamCoopHandler.AttemptGameStart("replay", gameName, mapName, nil, nil, replayPath, offEngine and engineName)
+				StartReplay(replayPath, engineName, gameName, mapName)
 			end
 		},
 		parent = replayPanel,
@@ -200,106 +241,79 @@ local function InitializeControls(parentControl)
 
 		replayList:Clear()
 
-		if moreButton then
-			moreButton:SetVisibility(true)
-		end
-
 		local index = 1
 		PartialAddReplays = function()
 			loadingPanel:SetVisibility(true)
 			loadingPanel:BringToFront()
-			local items = {}
-			for i = 1, PARTIAL_ADD_NUMBER do
-				if index >= #replays then
-					if moreButton then
-						moreButton:SetVisibility(false)
-					end
-					loadingPanel:SetVisibility(false)
-					return
+			if WG.WrapperLoopback then
+				for i = index, math.min(index + PARTIAL_ADD_NUMBER - 1, #replays) do
+					WG.WrapperLoopback.ReadReplayInfo(replays[i])
+					index = i + 1
 				end
-				local replayPath = replays[index]
-				WG.WrapperLoopback.ReadReplayInfo(replayPath)
-				index = index + 1
 			end
-
+			moreButton:SetVisibility(WG.WrapperLoopback ~= nil and index <= #replays)
 			loadingPanel:SetVisibility(false)
 		end
 
 		PartialAddReplays()
 	end
 
-	AddReplays()
-
 	-------------------------
 	-- Buttons
 	-------------------------
 
-	Button:New {
-		x = 100,
-		y = WG.TOP_BUTTON_Y,
-		width = 110,
-		height = WG.BUTTON_HEIGHT,
-		caption = i18n("refresh"),
-		objectOverrideFont = Configuration:GetButtonFont(3),
-		classname = "option_button",
-		parent = parentControl,
-		OnClick = {
-			function ()
-				AddReplays()
-			end
-		},
-	}
-
-	moreButton = Button:New {
-		x = 340,
-		y = WG.TOP_BUTTON_Y,
-		width = 110,
-		height = WG.BUTTON_HEIGHT,
-		caption = i18n("more"),
-		objectOverrideFont = Configuration:GetButtonFont(3),
-		classname = "option_button",
-		parent = parentControl,
-		OnClick = {
-			function ()
-				if PartialAddReplays then
-					PartialAddReplays()
-				end
-			end
-		},
-	}
-	--local btnClose = Button:New {
-	--	right = 11,
-	--	y = WG.TOP_BUTTON_Y,
-	--	width = 80,
-	--	height = WG.BUTTON_HEIGHT,
-	--	caption = i18n("close"),
-	--	objectOverrideFont = Configuration:GetButtonFont(3),
-	--	classname = "negative_button",
-	--	OnClick = {
-	--		function()
-	--			parentControl:Hide()
-	--		end
-	--	},
-	--	parent = parentControl
-	--}
-
-	if WG.BrowserHandler and Configuration.gameConfig.link_replays ~= nil then
-		Button:New {
-			x = 220,
+	local buttons = {}
+	local font = Configuration:GetButtonFont(3)
+	local function ReplayButton(caption, action)
+		local button = Button:New {
 			y = WG.TOP_BUTTON_Y,
-			width = 110,
+			width = math.max(90, math.ceil(font:GetTextWidth(caption)) + 30),
 			height = WG.BUTTON_HEIGHT,
-			caption = i18n("download"),
-			objectOverrideFont = Configuration:GetButtonFont(3),
+			caption = caption,
+			objectOverrideFont = font,
 			classname = "option_button",
 			parent = parentControl,
-			OnClick = {
-				function ()
-					WG.BrowserHandler.OpenUrl(Configuration.gameConfig.link_replays())
-				end
-			},
+			OnClick = {action},
 		}
+		buttons[#buttons + 1] = button
+		return button
 	end
+
+	ReplayButton(i18n("refresh"), AddReplays)
+	if Spring.OpenMacReplay then
+		ReplayButton("Open Replay…", OpenReplay)
+		ReplayButton("Browse ZkLib", function()
+			WG.BrowserHandler.OpenUrl("https://cdn.zk.smkt.ca/replays/")
+		end)
+	end
+	if WG.BrowserHandler and Configuration.gameConfig.link_replays then
+		ReplayButton(i18n("download"), function()
+			WG.BrowserHandler.OpenUrl(Configuration.gameConfig.link_replays())
+		end)
+	end
+	moreButton = ReplayButton(i18n("more"), function()
+		if PartialAddReplays then PartialAddReplays() end
+	end)
+
+	local function LayoutButtons()
+		local x, y = 100, WG.TOP_BUTTON_Y
+		for _, button in ipairs(buttons) do
+			if button.visible then
+				if x + button.width > parentControl.width - 15 then
+					x, y = 15, y + WG.BUTTON_HEIGHT + 6
+				end
+				button:SetPos(x, y)
+				x = x + button.width + 8
+			end
+		end
+		local top = y + WG.BUTTON_HEIGHT + 11
+		listHolder:SetPos(nil, top, nil, math.max(0, parentControl.height - top - 15))
+	end
+	parentControl.OnResize[#parentControl.OnResize + 1] = LayoutButtons
+	moreButton.OnShow[#moreButton.OnShow + 1] = LayoutButtons
+	moreButton.OnHide[#moreButton.OnHide + 1] = LayoutButtons
+	AddReplays()
+	LayoutButtons()
 
 	local externalFunctions = {}
 
@@ -339,10 +353,14 @@ function ReplayHandler.GetControl()
 end
 
 function ReplayHandler.ReadReplayInfoDone(path, engine, game, map, script)
-	if not replayListWindow then
+	local start = pendingReplay and pendingReplay == path
+	if start then pendingReplay = nil end
+	if not engine or engine == "" or not game or game == "" or not map or map == "" then
+		if start then WG.Chobby.InformationPopup("Couldn’t read this replay’s engine, game or map.") end
 		return
 	end
-	replayListWindow.AddReplay(path, engine, game, map, script)
+	if replayListWindow then replayListWindow.AddReplay(path, engine, game, map, script) end
+	if start then StartReplay(path, engine, game, map) end
 end
 
 --------------------------------------------------------------------------------

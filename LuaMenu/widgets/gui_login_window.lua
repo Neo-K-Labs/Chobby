@@ -247,15 +247,30 @@ function widget:Initialize()
 	CHOBBY_DIR = LUA_DIRNAME .. "widgets/chobby/"
 	VFS.Include(LUA_DIRNAME .. "widgets/chobby/headers/exports.lua", nil, VFS.RAW_FIRST)
 
-	LoginWindowHandler.TrySimpleSteamLogin = TrySimpleSteamLogin
-
-	WG.Delay(InitializeListeners, 0.1)
 	WG.LoginWindowHandler = LoginWindowHandler
+	if Spring.MacOffline then
+		local function Offline() return false end
+		LoginWindowHandler.TrySimpleSteamLogin = Offline
+		LoginWindowHandler.QueueRegister = Offline
+		LoginWindowHandler.TryLogin = function()
+			WG.Chobby.InformationPopup("You’re playing offline. Restart Zero-K with Play to sign in.")
+		end
+		LoginWindowHandler.TryLoginMultiplayer = function()
+			MultiplayerFailFunction()
+			LoginWindowHandler.TryLogin()
+		end
+		return
+	end
+
+	LoginWindowHandler.TrySimpleSteamLogin = TrySimpleSteamLogin
+	WG.Delay(InitializeListeners, 0.1)
 end
 
 function widget:Update()
-	WG.Delay(CheckAutologin, 1.5)
-	WG.Delay(CheckFirstTimeRegister, 1.8)
+	if not Spring.MacOffline then
+		WG.Delay(CheckAutologin, 1.5)
+		WG.Delay(CheckFirstTimeRegister, 1.8)
+	end
 	widgetHandler:RemoveCallIn("Update")
 end
 

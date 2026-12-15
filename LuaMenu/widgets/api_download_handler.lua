@@ -171,7 +171,7 @@ local function RetryDownload(name, fileType)
 	end
 	local download = downloadQueue[index]
 	download.attempts = (download.attempts or 0) + 1
-	if download.attempts >= (WG.Chobby.Configuration.downloadRetryCount or 0) and not WG.BattleRoomWindow.IsCurrentMap(name) then
+	if download.attempts >= (WG.Chobby.Configuration.downloadRetryCount or 0) and (Spring.MacOffline or not WG.BattleRoomWindow.IsCurrentMap(name)) then
 		return false
 	end
 
@@ -488,7 +488,7 @@ local function TestDownload()
 end
 
 local function GetRequiredDownloads()
-	if VFS.TrimMacMapCache and Spring.GetConfigInt("MacStreamMaps", 0) == 1 then
+	if Spring.MacOffline or (VFS.TrimMacMapCache and Spring.GetConfigInt("MacStreamMaps", 0) == 1) then
 		return
 	end
 	local Configuration = WG.Chobby.Configuration

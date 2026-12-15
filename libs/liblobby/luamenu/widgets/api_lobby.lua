@@ -51,6 +51,14 @@ function widget:Initialize()
 	end
 	InterfaceSkirmish = VFS.Include(LIB_LOBBY_DIRNAME .. "interface_skirmish.lua", nil, VFS.RAW_FIRST)
 	self.lobby = Interface()
+	if Spring.MacOffline then
+		-- Block only the remote lobby. Skirmishes and the download helper use separate connections.
+		local function Offline() return false end
+		self.lobby.Connect = Offline
+		self.lobby.Reconnect = Offline
+		self.lobby.Login = Offline
+		self.lobby.Register = Offline
+	end
 
 	self.localLobby = InterfaceSkirmish()
 

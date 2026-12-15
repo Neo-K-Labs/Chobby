@@ -104,6 +104,8 @@ local function ReadReplayInfoDone(args)
 	local data = args.ReplayInfo
 	if data then
 		WG.ReplayHandler.ReadReplayInfoDone(args.RelativePath, data.Engine, data.Game, data.Map, data.StartScript)
+	elseif WG.ReplayHandler then
+		WG.ReplayHandler.ReadReplayInfoDone(args.RelativePath)
 	end
 end
 
@@ -568,6 +570,7 @@ end
 
 -- pocesses raw string line and executes command
 local function CommandReceived(command)
+	if Spring.MacOffline and command:sub(1, 5) == "Steam" then return end
 	i = command:find(" ")
 	if i ~= nil then
 		cmdName = command:sub(1, i - 1)

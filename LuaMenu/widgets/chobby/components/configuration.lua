@@ -1030,12 +1030,34 @@ function Configuration:GetPlayerName(allowBlank)
 	return suggest
 end
 
+local function OfflineGame(supported)
+	if VFS.HasArchive(supported) then return supported end
+
+	-- Prefer a cached stable release from the same major/minor series over a download.
+	local series, patch, revision = supported:match("^(Zero%-K v%d+%.%d+)%.(%d+)%.(%d+)$")
+	if not series then return supported end
+	patch, revision = tonumber(patch), tonumber(revision)
+	local best, bestPatch, bestRevision
+	for _, name in ipairs(VFS.GetGames()) do
+		local prefix, p, r = name:match("^(Zero%-K v%d+%.%d+)%.(%d+)%.(%d+)$")
+		p, r = tonumber(p), tonumber(r)
+		if prefix == series and (p < patch or (p == patch and r <= revision))
+				and (not best or p > bestPatch or (p == bestPatch and r > bestRevision)) then
+			best, bestPatch, bestRevision = name, p, r
+		end
+	end
+	return best or supported
+end
+
 function Configuration:GetDefaultGameName()
 	if not self.gameConfig then
 		return false
 	end
 
 	local rapidTag = self.gameConfig._defaultGameRapidTag
+	if Spring.MacOffline and Spring.MacSupportedGame and rapidTag == "zk:stable" then
+		return OfflineGame(Spring.MacSupportedGame)
+	end
 	if rapidTag and VFS.GetNameFromRapidTag then
 		local rapidName = VFS.GetNameFromRapidTag(rapidTag)
 		if rapidName then
