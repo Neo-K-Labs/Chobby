@@ -283,7 +283,7 @@ local function InitializeControls(parentControl)
 	if Spring.OpenMacReplay then
 		ReplayButton("Open Replay…", OpenReplay)
 		ReplayButton("Browse ZkLib", function()
-			WG.BrowserHandler.OpenUrl("https://cdn.zk.smkt.ca/replays/")
+			WG.BrowserHandler.OpenUrl("https://cdn.zklib.nk0.dev/replays/")
 		end)
 	end
 	if WG.BrowserHandler and Configuration.gameConfig.link_replays then
